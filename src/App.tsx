@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
-import { Sidebar } from './components/Sidebar';
-import { Header } from './components/Header';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Header, AppTab } from './components/Header';
 import { StandardModelGrid } from './components/StandardModelGrid';
+import { ColliderCouplingsLab } from './components/ColliderCouplingsLab';
 import { ParticleDetailModal } from './components/ParticleDetailModal';
 import { FeynmanVisualizer } from './components/FeynmanVisualizer';
 import { HadronSynthesizer } from './components/HadronSynthesizer';
@@ -16,65 +16,101 @@ import { SearchModal } from './components/SearchModal';
 import { Footer } from './components/Footer';
 import { Particle, PARTICLES } from './data/particlesData';
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<string>('matrix');
-  const [selectedParticle, setSelectedParticle] = useState<Particle | null>(null);
-  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+const VALID_TABS: AppTab[] = ['matrix', 'collider', 'feynman', 'hadron', 'comparator', 'timeline'];
 
-  // Global keyboard shortcut for search (⌘K / Ctrl+K)
+function getInitialTabFromUrl(): AppTab {
+  if (typeof window === 'undefined') return 'matrix';
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab') as AppTab | null;
+  return tab && VALID_TABS.includes(tab) ? tab : 'matrix';
+}
+
+function getInitialParticleFromUrl(): Particle | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const pid = params.get('particle');
+  if (!pid) return null;
+  return PARTICLES.find((p) => p.id === pid) || null;
+}
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<AppTab>(getInitialTabFromUrl);
+  const [selectedParticle, setSelectedParticle] = useState<Particle | null>(
+    getInitialParticleFromUrl
+  );
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [selectedHadronId, setSelectedHadronId] = useState<string | null>(null);
+  const [selectedReactionId, setSelectedReactionId] = useState<string | null>(null);
+
+  // Sync URL query params for shareable deep links
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', activeTab);
+    if (selectedParticle) {
+      url.searchParams.set('particle', selectedParticle.id);
+    } else {
+      url.searchParams.delete('particle');
+    }
+    window.history.replaceState({}, '', url.toString());
+  }, [activeTab, selectedParticle]);
+
+  // Single authoritative global shortcut for Command Palette (⌘K / Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setIsSearchOpen(prev => !prev);
+        setIsSearchOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const handleSelectParticleById = (id: string) => {
-    const p = PARTICLES.find(item => item.id === id);
+  const handleSelectParticleById = useCallback((id: string) => {
+    const p = PARTICLES.find((item) => item.id === id);
     if (p) setSelectedParticle(p);
-  };
+  }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex selection:bg-cyan-500/30 selection:text-cyan-800 dark:selection:text-cyan-200 transition-colors">
-      {/* Left Menu Collapsed Nav Bar (Hover to open) */}
-      <Sidebar
+    <div className="min-h-screen bg-[#E8EDF5] text-slate-800 flex flex-col selection:bg-blue-600/15 selection:text-blue-900">
+      {/* Clean 3-Zone Neumorphic Top Navigation */}
+      <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        onOpenSearch={() => setIsSearchOpen(true)}
       />
 
-      {/* Main App Content Area */}
-      <div className="flex-1 flex flex-col min-h-screen pl-16">
-        {/* Minimal Clean Top Header */}
-        <Header activeTab={activeTab} />
+      {/* Main Content Container */}
+      <main className="flex-1 w-full mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 py-6">
+        {activeTab === 'matrix' && (
+          <StandardModelGrid onSelectParticle={(p) => setSelectedParticle(p)} />
+        )}
 
-        {/* Content Body - Wide Layout to fit on one screen */}
-        <main className="flex-1 w-full px-3 sm:px-5 py-3 space-y-4">
-          {activeTab === 'matrix' && (
-            <StandardModelGrid
-              onSelectParticle={p => setSelectedParticle(p)}
-            />
-          )}
+        {activeTab === 'collider' && <ColliderCouplingsLab />}
 
-          {activeTab === 'feynman' && <FeynmanVisualizer />}
+        {activeTab === 'feynman' && (
+          <FeynmanVisualizer initialReactionId={selectedReactionId} />
+        )}
 
-          {activeTab === 'hadron' && (
-            <HadronSynthesizer onSelectParticle={handleSelectParticleById} />
-          )}
+        {activeTab === 'hadron' && (
+          <HadronSynthesizer
+            onSelectParticle={handleSelectParticleById}
+            initialHadronId={selectedHadronId}
+          />
+        )}
 
-          {activeTab === 'comparator' && <ConservationLab />}
+        {activeTab === 'comparator' && <ConservationLab />}
 
-          {activeTab === 'timeline' && <TimelineSection />}
-        </main>
+        {activeTab === 'timeline' && (
+          <TimelineSection onSelectParticle={handleSelectParticleById} />
+        )}
+      </main>
 
-        {/* Minimal Compact Footer */}
-        <Footer />
-      </div>
+      {/* Quiet Neumorphic Footer */}
+      <Footer onNavigateTab={setActiveTab} />
 
-      {/* Particle Deep-Dive Detail Drawer / Modal */}
+      {/* Particle Deep-Dive Detail Modal */}
       <ParticleDetailModal
         particle={selectedParticle}
         onClose={() => setSelectedParticle(null)}
@@ -85,11 +121,13 @@ export default function App() {
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        onSelectParticle={p => setSelectedParticle(p)}
-        onNavigateTab={tab => {
+        onSelectParticle={(p) => setSelectedParticle(p)}
+        onNavigateTab={(tab) => {
           setActiveTab(tab);
           setIsSearchOpen(false);
         }}
+        onSelectHadron={(id) => setSelectedHadronId(id)}
+        onSelectReaction={(id) => setSelectedReactionId(id)}
       />
     </div>
   );

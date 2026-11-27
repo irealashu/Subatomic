@@ -13,7 +13,6 @@ export const ParticleSymbol: React.FC<ParticleSymbolProps> = ({
   subClassName = 'text-[0.65em] -bottom-0.5 ml-0.5',
   supClassName = 'text-[0.65em] -top-1 ml-0.5',
 }) => {
-  // Common specific particle symbol mappings
   switch (symbol) {
     case 'ν_μ':
       return (
@@ -101,19 +100,22 @@ export const ParticleSymbol: React.FC<ParticleSymbolProps> = ({
     case 'ν̄_e':
       return (
         <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
-          <span className="overline decoration-1">ν</span><sub className={subClassName}>e</sub>
+          <span className="overline decoration-1">ν</span>
+          <sub className={subClassName}>e</sub>
         </span>
       );
     case 'ν̄_μ':
       return (
         <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
-          <span className="overline decoration-1">ν</span><sub className={subClassName}>μ</sub>
+          <span className="overline decoration-1">ν</span>
+          <sub className={subClassName}>μ</sub>
         </span>
       );
     case 'ν̄_τ':
       return (
         <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
-          <span className="overline decoration-1">ν</span><sub className={subClassName}>τ</sub>
+          <span className="overline decoration-1">ν</span>
+          <sub className={subClassName}>τ</sub>
         </span>
       );
     case 'Z⁰':
@@ -140,7 +142,75 @@ export const ParticleSymbol: React.FC<ParticleSymbolProps> = ({
     case 'χ̃₁⁰':
       return (
         <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
-          χ̃<sub className={subClassName}>1</sub><sup className={supClassName}>0</sup>
+          χ̃<sub className={subClassName}>1</sub>
+          <sup className={supClassName}>0</sup>
+        </span>
+      );
+    case 'p⁺':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          p<sup className={supClassName}>+</sup>
+        </span>
+      );
+    case 'n⁰':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          n<sup className={supClassName}>0</sup>
+        </span>
+      );
+    case 'p̄':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          <span className="overline decoration-1">p</span>
+        </span>
+      );
+    case 'π⁺':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          π<sup className={supClassName}>+</sup>
+        </span>
+      );
+    case 'π⁻':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          π<sup className={supClassName}>−</sup>
+        </span>
+      );
+    case 'π⁰':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          π<sup className={supClassName}>0</sup>
+        </span>
+      );
+    case 'K⁺':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          K<sup className={supClassName}>+</sup>
+        </span>
+      );
+    case 'Λ⁰':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          Λ<sup className={supClassName}>0</sup>
+        </span>
+      );
+    case 'Δ⁺⁺':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          Δ<sup className={supClassName}>++</sup>
+        </span>
+      );
+    case 'Ω⁻':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          Ω<sup className={supClassName}>−</sup>
+        </span>
+      );
+    case 'P_c⁺':
+      return (
+        <span className={`inline-flex items-baseline font-mono font-bold ${className}`}>
+          P<sub className={subClassName}>c</sub>
+          <sup className={supClassName}>+</sup>
         </span>
       );
     case 'ū':
@@ -187,7 +257,6 @@ export const ParticleSymbol: React.FC<ParticleSymbolProps> = ({
       );
   }
 
-  // Generic underscore parser (e.g. symbol_sub)
   if (symbol.includes('_')) {
     const [base, sub] = symbol.split('_');
     return (
@@ -198,9 +267,5 @@ export const ParticleSymbol: React.FC<ParticleSymbolProps> = ({
     );
   }
 
-  return (
-    <span className={`font-mono font-bold ${className}`}>
-      {symbol}
-    </span>
-  );
+  return <span className={`font-mono font-bold ${className}`}>{symbol}</span>;
 };

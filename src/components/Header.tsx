@@ -1,67 +1,102 @@
 import React from 'react';
-import { Sun, Moon, Atom } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { Atom, Search } from 'lucide-react';
+
+export type AppTab = 'matrix' | 'collider' | 'feynman' | 'hadron' | 'comparator' | 'timeline';
 
 interface HeaderProps {
-  activeTab: string;
+  activeTab: AppTab;
+  setActiveTab: (tab: AppTab) => void;
+  onOpenSearch: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ activeTab }) => {
-  const { theme, toggleTheme } = useTheme();
+const NAV_LINKS: { id: AppTab; label: string }[] = [
+  { id: 'matrix', label: 'Standard Model' },
+  { id: 'collider', label: 'Collider Lab' },
+  { id: 'feynman', label: 'Feynman' },
+  { id: 'hadron', label: 'Hadrons' },
+  { id: 'comparator', label: 'Conservation' },
+  { id: 'timeline', label: 'Milestones' },
+];
 
-  const getTabTitle = (tab: string) => {
-    switch (tab) {
-      case 'matrix':
-        return 'Standard Model';
-      case 'feynman':
-        return 'Decay & Interaction Diagrams';
-      case 'hadron':
-        return 'Hadron Builder';
-      case 'comparator':
-        return 'Conservation Laws';
-      case 'timeline':
-        return 'Discovery Milestones';
-      default:
-        return 'Standard Model';
-    }
-  };
-
-  const title = getTabTitle(activeTab);
-
+export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, onOpenSearch }) => {
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md transition-colors">
-      <div className="flex h-12 items-center justify-between px-4 sm:px-6">
-        {/* Left: Site Logo, Site Name & Section Breadcrumb */}
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2 select-none shrink-0">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-600 dark:text-cyan-400">
-              <Atom className="h-4 w-4 animate-spin-slow" />
-            </div>
-            <span className="text-sm font-black tracking-tight text-slate-900 dark:text-white">
-              SUBATOMIC
+    <header className="sticky top-0 z-30 w-full bg-[#E8EDF5]/92 backdrop-blur-md">
+      <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 pt-3 pb-2">
+        {/* Three-zone Neumorphic Top Bar Contract */}
+        <div className="neu-raised rounded-2xl px-4 sm:px-6 h-14 flex items-center justify-between gap-4 sm:gap-8">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <button
+            onClick={() => setActiveTab('matrix')}
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer group"
+            aria-label="Subatomic Home"
+          >
+            <span className="neu-inset-sm flex h-9 w-9 items-center justify-center rounded-xl text-blue-600 transition-transform duration-200 group-hover:scale-105">
+              <Atom className="h-5 w-5 animate-spin-slow" />
             </span>
-          </div>
+            <span className="text-base font-extrabold tracking-tight text-slate-800 whitespace-nowrap">
+              Subatomic
+            </span>
+          </button>
 
-          <span className="text-slate-300 dark:text-slate-700 select-none">/</span>
+          {/* Zone 2: Clean Single-Line Navigation Links */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden lg:flex items-center gap-1.5 overflow-x-auto"
+          >
+            {NAV_LINKS.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
+                    isActive
+                      ? 'neu-btn-active text-blue-700'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
 
-          <h1 className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 tracking-tight truncate">
-            {title}
-          </h1>
+          {/* Zone 3: Single Primary Action (Command Palette Search) */}
+          <button
+            onClick={onOpenSearch}
+            className="neu-btn flex items-center gap-2.5 rounded-xl px-4 py-2 text-xs font-semibold text-slate-700 hover:text-blue-700 whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label="Search particles, hadrons, diagrams, and milestones"
+          >
+            <Search className="h-3.5 w-3.5 text-blue-600" />
+            <span>Search</span>
+            <kbd className="hidden sm:inline-block font-mono text-[10px] font-semibold text-slate-500 pl-1">
+              ⌘K
+            </kbd>
+          </button>
         </div>
 
-        {/* Right: Theme Toggle Only */}
-        <button
-          onClick={toggleTheme}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-xs"
-          title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
-          aria-label="Toggle theme"
+        {/* Compact Mobile / Tablet Navigation Bar */}
+        <nav
+          aria-label="Mobile navigation"
+          className="flex lg:hidden items-center gap-1.5 overflow-x-auto pt-2.5 pb-0.5 no-scrollbar"
         >
-          {theme === 'dark' ? (
-            <Sun className="h-4 w-4 text-amber-400" />
-          ) : (
-            <Moon className="h-4 w-4 text-slate-700" />
-          )}
-        </button>
+          {NAV_LINKS.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                  isActive
+                    ? 'neu-btn-active text-blue-700'
+                    : 'neu-raised-sm text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </header>
   );

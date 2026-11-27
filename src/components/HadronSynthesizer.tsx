@@ -1,13 +1,19 @@
-import React, { useState, useMemo } from 'react';
-import { PRESET_HADRONS, PresetHadron, QUARK_METADATA } from '../data/hadronsData';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  PRESET_HADRONS,
+  PresetHadron,
+  QUARK_METADATA,
+  HADRON_CHALLENGES,
+} from '../data/hadronsData';
 import { PARTICLES, Particle } from '../data/particlesData';
 import { ParticleSymbol } from './ParticleSymbol';
-import { RotateCcw, CheckCircle2, AlertTriangle, Trash2, Eye, Info } from 'lucide-react';
+import { RotateCcw, CheckCircle2, AlertTriangle, Trash2, Eye, Award } from 'lucide-react';
 
 type QuarkType = 'u' | 'd' | 's' | 'c' | 'b' | 'ū' | 'd̄' | 's̄' | 'c̄' | 'b̄';
 
 interface HadronSynthesizerProps {
   onSelectParticle?: (particleId: string) => void;
+  initialHadronId?: string | null;
 }
 
 const QUARK_TO_PARTICLE_ID: Record<string, string> = {
@@ -23,10 +29,42 @@ const QUARK_TO_PARTICLE_ID: Record<string, string> = {
   'b̄': 'bottom-quark',
 };
 
-export const HadronSynthesizer: React.FC<HadronSynthesizerProps> = ({ onSelectParticle }) => {
+const QCD_COLORS = [
+  { name: 'Red', hex: '#DC2626', anti: '#0891B2' },
+  { name: 'Green', hex: '#059669', anti: '#C026D3' },
+  { name: 'Blue', hex: '#2563EB', anti: '#D97706' },
+];
+
+export const HadronSynthesizer: React.FC<HadronSynthesizerProps> = ({
+  onSelectParticle,
+  initialHadronId,
+}) => {
   const [selectedPreset, setSelectedPreset] = useState<PresetHadron | null>(PRESET_HADRONS[0]);
   const [activeQuarks, setActiveQuarks] = useState<QuarkType[]>(['u', 'u', 'd']);
-  const [selectedQuark, setSelectedQuark] = useState<QuarkType>('u');
+  const [selectedQuarkIndex, setSelectedQuarkIndex] = useState<number>(0);
+  const [activeChallengeIdx, setActiveChallengeIdx] = useState<number>(0);
+  const [showHint, setShowHint] = useState<boolean>(false);
+
+  const findMatchingPreset = (quarks: QuarkType[]) => {
+    const sorted = [...quarks].sort().join('|');
+    return (
+      PRESET_HADRONS.find((p) => {
+        if (p.quarks.length !== quarks.length) return false;
+        return [...p.quarks].sort().join('|') === sorted;
+      }) || null
+    );
+  };
+
+  useEffect(() => {
+    if (initialHadronId) {
+      const found = PRESET_HADRONS.find((h) => h.id === initialHadronId);
+      if (found) {
+        setSelectedPreset(found);
+        setActiveQuarks(found.quarks as QuarkType[]);
+        setSelectedQuarkIndex(0);
+      }
+    }
+  }, [initialHadronId]);
 
   const availableQuarks: { symbol: QuarkType; name: string; charge: string; isAnti: boolean }[] = [
     { symbol: 'u', name: 'Up', charge: '+⅔', isAnti: false },
@@ -41,52 +79,45 @@ export const HadronSynthesizer: React.FC<HadronSynthesizerProps> = ({ onSelectPa
     { symbol: 'b̄', name: 'Anti-Bottom', charge: '+⅓', isAnti: true },
   ];
 
-  // Retrieve full standard particle model for currently selected quark
+  const selectedQuark: QuarkType | null = activeQuarks[selectedQuarkIndex] || null;
+
   const selectedQuarkParticle: Particle | undefined = useMemo(() => {
-    const particleId = QUARK_TO_PARTICLE_ID[selectedQuark] || 'up-quark';
-    return PARTICLES.find(p => p.id === particleId);
+    if (!selectedQuark) return undefined;
+    const particleId = QUARK_TO_PARTICLE_ID[selectedQuark];
+    return PARTICLES.find((p) => p.id === particleId);
   }, [selectedQuark]);
 
   const handleSelectPreset = (preset: PresetHadron) => {
     setSelectedPreset(preset);
     setActiveQuarks(preset.quarks as QuarkType[]);
-    if (preset.quarks.length > 0) {
-      setSelectedQuark(preset.quarks[0] as QuarkType);
-    }
+    setSelectedQuarkIndex(0);
   };
 
   const handleAddQuark = (quark: QuarkType) => {
     if (activeQuarks.length >= 5) return;
     const next = [...activeQuarks, quark];
     setActiveQuarks(next);
-    setSelectedQuark(quark);
-
-    // Check if matches any preset
-    const match = PRESET_HADRONS.find(p => {
-      if (p.quarks.length !== next.length) return false;
-      const sorted1 = [...p.quarks].sort().join('');
-      const sorted2 = [...next].sort().join('');
-      return sorted1 === sorted2;
-    });
-    setSelectedPreset(match || null);
+    setSelectedQuarkIndex(next.length - 1);
+    setSelectedPreset(findMatchingPreset(next));
   };
 
   const handleRemoveQuark = (index: number) => {
-    const removed = activeQuarks[index];
     const next = activeQuarks.filter((_, i) => i !== index);
     setActiveQuarks(next);
-    setSelectedPreset(null);
-    if (next.length > 0 && selectedQuark === removed) {
-      setSelectedQuark(next[0]);
+    setSelectedPreset(findMatchingPreset(next));
+    if (next.length === 0) {
+      setSelectedQuarkIndex(-1);
+    } else if (selectedQuarkIndex >= next.length) {
+      setSelectedQuarkIndex(next.length - 1);
     }
   };
 
   const handleClear = () => {
     setActiveQuarks([]);
     setSelectedPreset(null);
+    setSelectedQuarkIndex(-1);
   };
 
-  // Real-time calculations
   const computedStats = useMemo(() => {
     let totalCharge = 0;
     let totalBareMass = 0;
@@ -95,7 +126,7 @@ export const HadronSynthesizer: React.FC<HadronSynthesizerProps> = ({ onSelectPa
     let netCharm = 0;
     let netBottomness = 0;
 
-    activeQuarks.forEach(q => {
+    activeQuarks.forEach((q) => {
       const meta = QUARK_METADATA[q];
       if (meta) {
         totalCharge += meta.charge;
@@ -107,23 +138,23 @@ export const HadronSynthesizer: React.FC<HadronSynthesizerProps> = ({ onSelectPa
       }
     });
 
+    const count = activeQuarks.length;
     const baryonNumber = netQuarks / 3;
-    const isMeson = activeQuarks.length === 2 && activeQuarks.some(q => !q.includes('̄')) && activeQuarks.some(q => q.includes('̄'));
-    const isBaryon = activeQuarks.length === 3 && activeQuarks.every(q => !q.includes('̄'));
-    const isAntibaryon = activeQuarks.length === 3 && activeQuarks.every(q => q.includes('̄'));
-    const isTetraquark = activeQuarks.length === 4;
-    const isPentaquark = activeQuarks.length === 5;
+    const isMeson =
+      count === 2 && activeQuarks.some((q) => !q.includes('̄')) && activeQuarks.some((q) => q.includes('̄'));
+    const isBaryon = count === 3 && activeQuarks.every((q) => !q.includes('̄'));
+    const isAntibaryon = count === 3 && activeQuarks.every((q) => q.includes('̄'));
+    const isTetraquark = count === 4 && netQuarks === 0;
+    const isPentaquark = count === 5 && Math.abs(netQuarks) === 3;
 
-    // Color Confinement check
-    const isColorSinglet = (netQuarks % 3 === 0) || (isMeson) || (isTetraquark && netQuarks === 0) || (isPentaquark && netQuarks === 3);
+    // Exact SU(3)_C color singlet rule: at least 2 constituents AND (n_q - n_qbar) ≡ 0 (mod 3)
+    const isColorSinglet = count >= 2 && netQuarks % 3 === 0;
 
-    // Approximate dynamical QCD constituent mass estimate
-    let estimatedMass = totalBareMass + (activeQuarks.length * 310);
+    let estimatedMass = count === 0 ? 0 : totalBareMass + count * 310;
     if (selectedPreset) {
       estimatedMass = selectedPreset.massMeV;
     }
 
-    // Format charge in exact third fractions
     const roundedThirds = Math.round(totalCharge * 3);
     let chargeFormatted = '0 e';
     if (roundedThirds === 3) chargeFormatted = '+1 e';
@@ -136,14 +167,26 @@ export const HadronSynthesizer: React.FC<HadronSynthesizerProps> = ({ onSelectPa
     else if (roundedThirds === -1) chargeFormatted = '-⅓ e';
     else if (roundedThirds === 4) chargeFormatted = '+4/3 e';
     else if (roundedThirds === -4) chargeFormatted = '-4/3 e';
-    else if (roundedThirds !== 0) chargeFormatted = `${totalCharge > 0 ? '+' : ''}${roundedThirds}/3 e`;
+    else if (roundedThirds !== 0)
+      chargeFormatted = `${totalCharge > 0 ? '+' : ''}${roundedThirds}/3 e`;
+
+    const baryonNumberFormatted =
+      Math.abs(baryonNumber - 1) < 0.01
+        ? '+1'
+        : Math.abs(baryonNumber + 1) < 0.01
+        ? '-1'
+        : Math.abs(baryonNumber) < 0.01
+        ? '0'
+        : `${baryonNumber > 0 ? '+' : ''}${baryonNumber.toFixed(2)}`;
 
     return {
+      count,
       totalCharge,
+      roundedThirds,
       chargeFormatted,
       totalBareMass,
       baryonNumber,
-      baryonNumberFormatted: Math.abs(baryonNumber - 1) < 0.01 ? '1' : Math.abs(baryonNumber + 1) < 0.01 ? '-1' : Math.abs(baryonNumber) < 0.01 ? '0' : baryonNumber.toFixed(2),
+      baryonNumberFormatted,
       netStrangeness,
       netCharm,
       netBottomness,
@@ -157,140 +200,265 @@ export const HadronSynthesizer: React.FC<HadronSynthesizerProps> = ({ onSelectPa
     };
   }, [activeQuarks, selectedPreset]);
 
+  const activeChallenge = HADRON_CHALLENGES[activeChallengeIdx];
+  const challengePassed = useMemo(
+    () => activeChallenge.validate(computedStats),
+    [activeChallenge, computedStats]
+  );
+
+  // Compute SVG positions for the gluon flux-tube diagram inside the confinement well
+  const wellNodes = useMemo(() => {
+    const cx = 170;
+    const cy = 78;
+    const n = activeQuarks.length;
+    if (n === 0) return [];
+    const radius = n === 1 ? 0 : n === 2 ? 58 : 54;
+    return activeQuarks.map((q, idx) => {
+      const angle = (idx / n) * 2 * Math.PI - Math.PI / 2;
+      const isAnti = q.includes('̄');
+      const colorObj = QCD_COLORS[idx % 3];
+      return {
+        q,
+        idx,
+        x: cx + Math.cos(angle) * radius,
+        y: cy + Math.sin(angle) * radius,
+        colorHex: isAnti ? colorObj.anti : colorObj.hex,
+        colorLabel: isAnti ? `Anti-${colorObj.name}` : colorObj.name,
+      };
+    });
+  }, [activeQuarks]);
+
   return (
     <section className="space-y-6">
-      {/* Section Header */}
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-5">
-        <div className="flex items-center gap-2 text-xs font-mono text-cyan-700 dark:text-cyan-400 mb-1">
-          <span>QUANTUM CHROMODYNAMICS (QCD)</span>
-          <span className="text-slate-400 dark:text-slate-600">·</span>
-          <span>QUARK CONFINEMENT & HADRON SPECTROSCOPY</span>
+      {/* Header */}
+      <div className="space-y-1">
+        <div className="flex items-center gap-2 text-xs font-mono text-slate-500">
+          <span className="font-semibold text-blue-700">Quantum Chromodynamics</span>
+          <span aria-hidden="true">·</span>
+          <span>Color Confinement &amp; Hadron Spectroscopy</span>
         </div>
-        <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Hadron Builder & Composite Particle Lab
-        </h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-          Construct baryons (qqq), mesons (qq̄), and exotic multiquarks. Click any constituent quark to inspect its underlying Standard Model particle profile.
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">
+          Hadron Builder &amp; QCD Confinement Lab
+        </h1>
+        <p className="text-sm text-slate-600 max-w-2xl">
+          Synthesize baryons, mesons, antibaryons, and exotic multiquarks. Inspect QCD gluon flux-tube confinement and complete guided spectroscopy challenges.
         </p>
       </div>
 
-      {/* Preset Hadron Quick Pickers */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs font-mono text-slate-500 dark:text-slate-400">
-          <span>STANDARD & EXOTIC HADRON PRESETS:</span>
-          <span>{PRESET_HADRONS.length} Verified Hadrons</span>
+      {/* Preset Picker Strip */}
+      <div className="neu-raised rounded-3xl p-4 space-y-2.5">
+        <div className="flex items-center justify-between text-xs text-slate-500 px-1">
+          <span className="font-semibold text-slate-700">Verified Standard &amp; Exotic Hadrons</span>
+          <span className="font-mono">{PRESET_HADRONS.length} States</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          {PRESET_HADRONS.map(preset => (
+          {PRESET_HADRONS.map((preset) => (
             <button
               key={preset.id}
               onClick={() => handleSelectPreset(preset)}
-              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-mono transition cursor-pointer border ${
+              className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-mono transition-all cursor-pointer ${
                 selectedPreset?.id === preset.id
-                  ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 font-bold shadow-xs'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  ? 'neu-btn-active text-blue-700 font-bold'
+                  : 'neu-btn text-slate-700'
               }`}
             >
-              <span className="font-bold text-slate-900 dark:text-white">{preset.symbol}</span>
+              <ParticleSymbol symbol={preset.symbol} className="text-slate-800" />
               <span className="text-[11px] text-slate-500">[{preset.quarks.join('')}]</span>
             </button>
           ))}
         </div>
       </div>
 
-      {/* Main Interactive Grid */}
+      {/* Guided Synthesis Challenge Banner */}
+      <div className="neu-raised rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs">
+            <Award className="h-4 w-4 text-amber-600" />
+            <span className="font-semibold text-slate-800">
+              Synthesis Challenge {activeChallengeIdx + 1}/{HADRON_CHALLENGES.length}: {activeChallenge.title}
+            </span>
+            {challengePassed && (
+              <span className="font-mono font-bold text-emerald-700 flex items-center gap-1">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Solved
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-600">{activeChallenge.prompt}</p>
+          {showHint && (
+            <p className="text-xs font-mono text-blue-700 pt-0.5">Hint: {activeChallenge.hint}</p>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => setShowHint((h) => !h)}
+            className="neu-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+          >
+            {showHint ? 'Hide Hint' : 'Show Hint'}
+          </button>
+          <button
+            onClick={() => {
+              setActiveChallengeIdx((idx) => (idx + 1) % HADRON_CHALLENGES.length);
+              setShowHint(false);
+            }}
+            className="neu-btn-primary rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+          >
+            Next Challenge
+          </button>
+        </div>
+      </div>
+
+      {/* Main Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Quark Selection & Confinement Well (7 Cols) */}
-        <div className="lg:col-span-7 flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-5 space-y-5 shadow-xs">
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 pb-3">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>QCD Confinement Well</span>
-              <span className="text-xs font-mono text-cyan-700 dark:text-cyan-400">
+        {/* Left: Confinement Well + Flux Tube SVG + Quark Palette (7 Cols) */}
+        <div className="lg:col-span-7 neu-raised rounded-3xl p-5 sm:p-6 space-y-5">
+          <div className="flex items-center justify-between border-b border-slate-300/60 pb-3.5">
+            <h2 className="text-base font-bold text-slate-800">
+              QCD Confinement Well{' '}
+              <span className="font-mono text-xs text-blue-700 ml-1">
                 ({activeQuarks.length}/5 Quarks)
               </span>
-            </h3>
+            </h2>
             <button
               onClick={handleClear}
-              className="flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-mono text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+              className="neu-btn flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700 cursor-pointer"
             >
-              <RotateCcw className="h-3 w-3" />
+              <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset</span>
             </button>
           </div>
 
-          {/* Active Quarks Well (Visual Representation) */}
-          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/80 p-6 flex flex-col items-center justify-center min-h-[160px]">
+          {/* Inset Confinement Well with Live Color Flux-Tube Visualizer */}
+          <div className="neu-inset rounded-2xl p-5 flex flex-col items-center justify-center min-h-[200px] space-y-4">
             {activeQuarks.length === 0 ? (
-              <p className="text-xs font-mono text-slate-500 text-center">
-                Confinement well is empty. Select constituent quarks below to assemble a hadron state.
+              <p className="text-xs font-mono text-slate-500 text-center max-w-sm">
+                Confinement well is empty. Select constituent quarks or antiquarks below to assemble a color-neutral bound state.
               </p>
             ) : (
-              <div className="space-y-3 w-full flex flex-col items-center">
-                <div className="flex flex-wrap items-center justify-center gap-3">
+              <>
+                {/* Live Gluon Flux-Tube SVG */}
+                <svg viewBox="0 0 340 156" className="w-full max-w-[340px] h-auto select-none">
+                  {/* Confinement Bag Aura */}
+                  <ellipse
+                    cx="170"
+                    cy="78"
+                    rx="116"
+                    ry="66"
+                    fill={computedStats.isColorSinglet ? 'rgba(5, 150, 105, 0.06)' : 'rgba(217, 119, 6, 0.07)'}
+                    stroke={computedStats.isColorSinglet ? '#059669' : '#D97706'}
+                    strokeWidth="1.5"
+                    strokeDasharray="5,4"
+                  />
+
+                  {/* Gluon Flux Lines connecting all constituents */}
+                  {wellNodes.map((n1, i) =>
+                    wellNodes.slice(i + 1).map((n2) => (
+                      <line
+                        key={`${n1.idx}-${n2.idx}`}
+                        x1={n1.x}
+                        y1={n1.y}
+                        x2={n2.x}
+                        y2={n2.y}
+                        stroke="#94A3B8"
+                        strokeWidth="2"
+                        strokeDasharray="4,4"
+                        className="animate-dash-flow"
+                      />
+                    ))
+                  )}
+
+                  {/* Clickable Quark Orbs */}
+                  {wellNodes.map((node) => {
+                    const isSelected = selectedQuarkIndex === node.idx;
+                    return (
+                      <g
+                        key={node.idx}
+                        onClick={() => setSelectedQuarkIndex(node.idx)}
+                        className="cursor-pointer"
+                      >
+                        <circle
+                          cx={node.x}
+                          cy={node.y}
+                          r={isSelected ? 22 : 19}
+                          fill="#ECF0F7"
+                          stroke={node.colorHex}
+                          strokeWidth={isSelected ? 3.2 : 2.2}
+                        />
+                        <text
+                          x={node.x}
+                          y={node.y + 5}
+                          textAnchor="middle"
+                          fill={node.colorHex}
+                          fontSize="14"
+                          fontFamily="JetBrains Mono, monospace"
+                          fontWeight="800"
+                        >
+                          {node.q}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {/* Constituent Removable Chips */}
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
                   {activeQuarks.map((q, idx) => {
                     const meta = QUARK_METADATA[q];
-                    const isSelected = selectedQuark === q;
+                    const isSelected = selectedQuarkIndex === idx;
                     return (
                       <div
                         key={idx}
-                        onClick={() => setSelectedQuark(q)}
-                        className={`group relative flex flex-col items-center justify-center h-16 w-16 rounded-2xl border transition-all cursor-pointer select-none ${
-                          isSelected
-                            ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/60 ring-2 ring-cyan-500 shadow-md scale-105'
-                            : 'border-purple-300 dark:border-purple-500/40 bg-purple-50 dark:bg-purple-950/40 hover:border-purple-500 shadow-xs'
+                        onClick={() => setSelectedQuarkIndex(idx)}
+                        className={`group relative flex items-center gap-2 rounded-xl px-3 py-1.5 cursor-pointer select-none transition-all ${
+                          isSelected ? 'neu-btn-active text-blue-700' : 'neu-raised-sm text-slate-800'
                         }`}
-                        title={`Select ${q} to view particle model`}
                       >
-                        <span className="font-mono text-xl font-bold text-purple-800 dark:text-purple-300">
-                          {q}
+                        <ParticleSymbol symbol={q} className="text-sm text-violet-800" />
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {meta.charge > 0
+                            ? meta.charge > 0.5
+                              ? '+⅔'
+                              : '+⅓'
+                            : meta.charge < -0.5
+                            ? '-⅔'
+                            : '-⅓'}
                         </span>
-                        <span className="font-mono text-[10px] text-purple-600 dark:text-purple-400 font-semibold">
-                          {meta.charge > 0 ? (meta.charge > 0.5 ? '+⅔ e' : '+⅓ e') : (meta.charge < -0.5 ? '-⅔ e' : '-⅓ e')}
-                        </span>
-
-                        {/* Remove Quark button */}
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             handleRemoveQuark(idx);
                           }}
-                          className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-white opacity-0 group-hover:opacity-100 transition cursor-pointer shadow"
+                          className="ml-1 text-slate-400 hover:text-rose-600 cursor-pointer"
                           title="Remove quark"
-                          aria-label="Remove quark"
+                          aria-label={`Remove ${q}`}
                         >
-                          <Trash2 className="h-2.5 w-2.5" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     );
                   })}
                 </div>
-                <span className="text-[10px] font-mono text-slate-400">
-                  Click any constituent quark above to inspect its elementary particle model.
-                </span>
-              </div>
+              </>
             )}
           </div>
 
-          {/* Embedded Selected Particle Model Inspector */}
-          {selectedQuarkParticle && (
-            <div className="rounded-xl border border-cyan-200 dark:border-cyan-900/50 bg-cyan-50/50 dark:bg-cyan-950/30 p-4 space-y-3 animate-in fade-in duration-200">
-              <div className="flex items-center justify-between border-b border-cyan-200 dark:border-cyan-900/40 pb-2.5">
+          {/* Embedded Selected Constituent Inspector */}
+          {selectedQuark && selectedQuarkParticle && (
+            <div className="neu-raised-sm rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300/60 pb-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-100 dark:bg-cyan-900/60 border border-cyan-300 dark:border-cyan-700 font-mono text-2xl font-black text-cyan-800 dark:text-cyan-200 shadow-xs">
-                    <ParticleSymbol symbol={selectedQuarkParticle.symbol} />
+                  <div className="neu-inset-sm flex h-11 w-11 items-center justify-center rounded-xl text-xl text-violet-800">
+                    <ParticleSymbol symbol={selectedQuark} />
                   </div>
                   <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-bold text-slate-900 dark:text-white">
-                        {selectedQuarkParticle.name}
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-slate-800">
+                        {selectedQuark.includes('̄')
+                          ? `Anti-${selectedQuarkParticle.name}`
+                          : selectedQuarkParticle.name}
                       </span>
-                      {selectedQuark.includes('̄') && (
-                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
-                          Antiquark
-                        </span>
-                      )}
                     </div>
-                    <span className="text-[11px] font-mono text-cyan-700 dark:text-cyan-400 block">
+                    <span className="text-[11px] font-mono text-slate-500 block">
                       {selectedQuarkParticle.forceOrRole.split(';')[0]}
                     </span>
                   </div>
@@ -299,156 +467,183 @@ export const HadronSynthesizer: React.FC<HadronSynthesizerProps> = ({ onSelectPa
                 {onSelectParticle && (
                   <button
                     onClick={() => onSelectParticle(selectedQuarkParticle.id)}
-                    className="flex items-center gap-1.5 rounded-lg border border-cyan-300 dark:border-cyan-700 bg-white dark:bg-cyan-900/50 px-3 py-1.5 text-xs font-mono font-bold text-cyan-800 dark:text-cyan-200 hover:bg-cyan-100 dark:hover:bg-cyan-800/80 transition cursor-pointer shadow-xs"
-                    title="Open full particle model modal"
+                    className="neu-btn flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-blue-700 cursor-pointer"
                   >
-                    <Eye className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
-                    <span>Deep-Dive Model →</span>
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>Inspect Quark</span>
                   </button>
                 )}
               </div>
 
-              {/* Quantum Invariants of Selected Particle */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 p-2 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 block">REST MASS</span>
-                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">{selectedQuarkParticle.mass}</span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
+                <div className="neu-inset-sm rounded-xl p-2.5">
+                  <span className="text-[10px] text-slate-500 block">Bare Mass</span>
+                  <span className="font-bold text-slate-800 tabular-nums">
+                    {selectedQuarkParticle.mass}
+                  </span>
                 </div>
-                <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 p-2 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 block">ELECTRIC CHARGE</span>
-                  <span className="font-bold text-cyan-700 dark:text-cyan-300">
+                <div className="neu-inset-sm rounded-xl p-2.5">
+                  <span className="text-[10px] text-slate-500 block">Charge</span>
+                  <span className="font-bold text-blue-700">
                     {selectedQuark.includes('̄')
-                      ? (selectedQuarkParticle.charge.startsWith('+') ? selectedQuarkParticle.charge.replace('+', '-') : selectedQuarkParticle.charge.replace('-', '+'))
+                      ? selectedQuarkParticle.charge.startsWith('+')
+                        ? selectedQuarkParticle.charge.replace('+', '-')
+                        : selectedQuarkParticle.charge.replace('-', '+')
                       : selectedQuarkParticle.charge}
                   </span>
                 </div>
-                <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 p-2 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 block">SPIN (J)</span>
-                  <span className="font-bold text-slate-900 dark:text-white">{selectedQuarkParticle.spin}</span>
+                <div className="neu-inset-sm rounded-xl p-2.5">
+                  <span className="text-[10px] text-slate-500 block">Spin</span>
+                  <span className="font-bold text-slate-800">{selectedQuarkParticle.spin}</span>
                 </div>
-                <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 p-2 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 block">COLOR (QCD)</span>
-                  <span className="font-semibold text-purple-700 dark:text-purple-300 text-[11px] truncate block" title={selectedQuarkParticle.colorCharge}>
-                    {selectedQuark.includes('̄') ? 'Anti-Color' : 'R, G, or B'}
+                <div className="neu-inset-sm rounded-xl p-2.5">
+                  <span className="text-[10px] text-slate-500 block">Color</span>
+                  <span className="font-semibold text-violet-700">
+                    {selectedQuark.includes('̄') ? 'Anti-R/G/B' : 'R, G, or B'}
                   </span>
                 </div>
               </div>
-
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
-                {selectedQuarkParticle.description}
-              </p>
             </div>
           )}
 
           {/* Quark Palette */}
-          <div className="space-y-2">
-            <span className="text-xs font-mono uppercase text-slate-500 dark:text-slate-400 tracking-wider block">
-              Add Constituent Quarks & Antiquarks
+          <div className="space-y-2.5">
+            <span className="text-xs font-semibold text-slate-600 block">
+              Add Constituent Quarks &amp; Antiquarks
             </span>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {availableQuarks.map(q => (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              {availableQuarks.map((q) => (
                 <button
                   key={q.symbol}
                   onClick={() => handleAddQuark(q.symbol)}
                   disabled={activeQuarks.length >= 5}
-                  className={`flex flex-col items-center justify-center p-2.5 rounded-xl border transition cursor-pointer ${
+                  className={`flex flex-col items-center justify-center p-3 rounded-2xl transition-all cursor-pointer ${
                     activeQuarks.length >= 5
-                      ? 'opacity-40 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950'
-                      : q.isAnti
-                      ? 'border-rose-200 dark:border-rose-900/40 bg-rose-50/70 dark:bg-rose-950/20 hover:border-rose-400 dark:hover:border-rose-500/50 hover:bg-rose-100 dark:hover:bg-rose-950/40 text-rose-800 dark:text-rose-200'
-                      : 'border-purple-200 dark:border-purple-900/40 bg-purple-50/70 dark:bg-purple-950/20 hover:border-purple-400 dark:hover:border-purple-500/50 hover:bg-purple-100 dark:hover:bg-purple-950/40 text-purple-800 dark:text-purple-200'
+                      ? 'neu-inset-sm opacity-40 cursor-not-allowed'
+                      : 'neu-btn'
                   }`}
                 >
-                  <span className="font-mono text-base font-bold">{q.symbol}</span>
-                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">{q.name}</span>
-                  <span className="text-[10px] font-mono font-semibold text-cyan-700 dark:text-cyan-400 mt-0.5">{q.charge} e</span>
+                  <ParticleSymbol
+                    symbol={q.symbol}
+                    className={`text-base ${q.isAnti ? 'text-rose-700' : 'text-violet-800'}`}
+                  />
+                  <span className="text-[10px] font-medium text-slate-600 mt-0.5">{q.name}</span>
+                  <span className="text-[10px] font-mono font-semibold text-blue-700 mt-0.5">
+                    {q.charge} e
+                  </span>
                 </button>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Right: Quantum Numbers & Mass Synthesis (5 Cols) */}
-        <div className="lg:col-span-5 flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-5 space-y-4 shadow-xs">
-          <div className="border-b border-slate-200 dark:border-slate-800/80 pb-3 flex items-center justify-between">
+        {/* Right: Quantum Invariants & Mass Synthesis (5 Cols) */}
+        <div className="lg:col-span-5 neu-raised rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="border-b border-slate-300/60 pb-3.5 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                {selectedPreset ? selectedPreset.name : 'Custom Bound State'}
-              </h4>
-              <span className="text-xs font-mono text-cyan-700 dark:text-cyan-400">
-                {selectedPreset?.type.toUpperCase() || (activeQuarks.length === 2 ? 'MESON CANDIDATE' : activeQuarks.length === 3 ? 'BARYON CANDIDATE' : 'EXOTIC STATE')}
+              <h3 className="text-base font-bold text-slate-800">
+                {selectedPreset
+                  ? selectedPreset.name
+                  : activeQuarks.length === 0
+                  ? 'Vacuum State'
+                  : 'Custom Bound State'}
+              </h3>
+              <span className="text-xs font-mono text-blue-700">
+                {selectedPreset
+                  ? selectedPreset.type.toUpperCase()
+                  : activeQuarks.length === 0
+                  ? 'NO QUARKS'
+                  : computedStats.isMeson
+                  ? 'MESON CANDIDATE'
+                  : computedStats.isBaryon
+                  ? 'BARYON CANDIDATE'
+                  : computedStats.isAntibaryon
+                  ? 'ANTIBARYON CANDIDATE'
+                  : 'EXOTIC / UNCONFINED'}
               </span>
             </div>
 
-            {computedStats.isColorSinglet ? (
-              <span className="flex items-center gap-1 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/50 px-2 py-1 rounded">
-                <CheckCircle2 className="h-3 w-3" /> Color Singlet
+            {activeQuarks.length === 0 ? (
+              <span className="font-mono text-xs font-semibold text-slate-500">Empty Well</span>
+            ) : computedStats.isColorSinglet ? (
+              <span className="flex items-center gap-1.5 font-mono text-xs font-bold text-emerald-700">
+                <CheckCircle2 className="h-4 w-4" /> Color Singlet
               </span>
             ) : (
-              <span className="flex items-center gap-1 font-mono text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/50 px-2 py-1 rounded">
-                <AlertTriangle className="h-3 w-3" /> Non-Singlet
+              <span className="flex items-center gap-1.5 font-mono text-xs font-bold text-amber-700">
+                <AlertTriangle className="h-4 w-4" /> Unconfined (Non-Singlet)
               </span>
             )}
           </div>
 
-          {/* Computed Quantum Properties */}
-          <div className="space-y-2 text-xs">
-            <div className="flex justify-between items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3">
-              <span className="font-mono text-slate-500 dark:text-slate-400">NET ELECTRIC CHARGE (Q)</span>
-              <span className="font-mono font-bold text-cyan-700 dark:text-cyan-400 text-sm tabular-nums">
+          <div className="space-y-3 text-xs">
+            <div className="neu-inset-sm rounded-2xl p-3.5 flex justify-between items-center">
+              <span className="font-medium text-slate-600">Net Electric Charge (Q)</span>
+              <span className="font-mono font-bold text-blue-700 text-sm tabular-nums">
                 {computedStats.chargeFormatted}
               </span>
             </div>
 
-            <div className="flex justify-between items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3">
-              <span className="font-mono text-slate-500 dark:text-slate-400">BARYON NUMBER (B)</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white text-sm tabular-nums">
+            <div className="neu-inset-sm rounded-2xl p-3.5 flex justify-between items-center">
+              <span className="font-medium text-slate-600">Baryon Number (B)</span>
+              <span className="font-mono font-bold text-slate-800 text-sm tabular-nums">
                 {computedStats.baryonNumberFormatted}
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-2.5 text-center">
-                <span className="font-mono text-[10px] text-slate-500 block">STRANGENESS</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">{computedStats.netStrangeness}</span>
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="neu-inset-sm rounded-2xl p-3 text-center">
+                <span className="text-[10px] font-medium text-slate-500 block">Strangeness</span>
+                <span className="font-mono font-bold text-slate-800 text-sm tabular-nums mt-0.5 block">
+                  {computedStats.netStrangeness}
+                </span>
               </div>
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-2.5 text-center">
-                <span className="font-mono text-[10px] text-slate-500 block">CHARM</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">{computedStats.netCharm}</span>
+              <div className="neu-inset-sm rounded-2xl p-3 text-center">
+                <span className="text-[10px] font-medium text-slate-500 block">Charm</span>
+                <span className="font-mono font-bold text-slate-800 text-sm tabular-nums mt-0.5 block">
+                  {computedStats.netCharm}
+                </span>
               </div>
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-2.5 text-center">
-                <span className="font-mono text-[10px] text-slate-500 block">BOTTOMNESS</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">{computedStats.netBottomness}</span>
+              <div className="neu-inset-sm rounded-2xl p-3 text-center">
+                <span className="text-[10px] font-medium text-slate-500 block">Bottomness</span>
+                <span className="font-mono font-bold text-slate-800 text-sm tabular-nums mt-0.5 block">
+                  {computedStats.netBottomness}
+                </span>
               </div>
             </div>
 
-            {/* Mass Breakdown (Bare vs Constituent QCD) */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 p-4 space-y-2">
-              <span className="font-mono text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-                Mass Breakdown (Bare vs QCD Dynamic Mass)
+            {/* Mass Breakdown */}
+            <div className="neu-inset rounded-2xl p-4 space-y-2.5">
+              <span className="text-xs font-semibold text-slate-700 block">
+                Mass Origin (Bare Higgs vs. Dynamic QCD)
               </span>
-              
+
               <div className="flex justify-between text-xs">
-                <span className="text-slate-500 dark:text-slate-400">Sum of Bare Quark Masses:</span>
-                <span className="font-mono text-slate-800 dark:text-slate-200 tabular-nums">{computedStats.totalBareMass.toFixed(2)} MeV/c²</span>
+                <span className="text-slate-500">Bare Quark Rest Masses:</span>
+                <span className="font-mono font-semibold text-slate-800 tabular-nums">
+                  {computedStats.totalBareMass.toFixed(2)} MeV/c²
+                </span>
               </div>
 
               <div className="flex justify-between text-xs">
-                <span className="text-slate-500 dark:text-slate-400">QCD Gluon Binding & Kinetic Energy:</span>
-                <span className="font-mono text-cyan-700 dark:text-cyan-400 tabular-nums">~{(computedStats.estimatedMass - computedStats.totalBareMass).toFixed(1)} MeV/c²</span>
+                <span className="text-slate-500">QCD Gluon Field &amp; Kinetic Energy:</span>
+                <span className="font-mono font-semibold text-blue-700 tabular-nums">
+                  ~{Math.max(0, computedStats.estimatedMass - computedStats.totalBareMass).toFixed(1)} MeV/c²
+                </span>
               </div>
 
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-between text-sm font-bold">
-                <span className="text-slate-900 dark:text-white">Total Hadron Mass:</span>
-                <span className="font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">{computedStats.estimatedMass.toFixed(1)} MeV/c²</span>
+              <div className="pt-2.5 border-t border-slate-300/70 flex justify-between text-sm font-bold">
+                <span className="text-slate-800">Total Hadron Mass:</span>
+                <span className="font-mono text-emerald-700 tabular-nums">
+                  {computedStats.estimatedMass.toFixed(1)} MeV/c²
+                </span>
               </div>
             </div>
 
-            {/* Explanation box */}
             {selectedPreset && (
-              <div className="rounded-xl border border-cyan-200 dark:border-cyan-900/30 bg-cyan-50/60 dark:bg-cyan-950/20 p-3 text-xs text-slate-700 dark:text-cyan-200/90 leading-relaxed">
-                <span className="font-mono font-semibold text-cyan-800 dark:text-cyan-300 block mb-1">PHYSICAL CONTEXT</span>
-                {selectedPreset.description}
+              <div className="neu-raised-sm rounded-2xl p-4 text-xs text-slate-600 leading-relaxed space-y-1">
+                <span className="font-semibold text-blue-700 block">Physical Context</span>
+                <p>{selectedPreset.description}</p>
               </div>
             )}
           </div>
