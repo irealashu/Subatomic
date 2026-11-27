@@ -1,7 +1,14 @@
 import React from 'react';
 import { Atom, Search } from 'lucide-react';
 
-export type AppTab = 'matrix' | 'collider' | 'feynman' | 'hadron' | 'comparator' | 'timeline';
+export type AppTab =
+  | 'matrix'
+  | 'collider'
+  | 'feynman'
+  | 'hadron'
+  | 'comparator'
+  | 'timeline'
+  | 'glossary';
 
 interface HeaderProps {
   activeTab: AppTab;
@@ -16,6 +23,7 @@ const NAV_LINKS: { id: AppTab; label: string }[] = [
   { id: 'hadron', label: 'Hadrons' },
   { id: 'comparator', label: 'Conservation' },
   { id: 'timeline', label: 'Milestones' },
+  { id: 'glossary', label: 'Education Glossary' },
 ];
 
 export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, onOpenSearch }) => {

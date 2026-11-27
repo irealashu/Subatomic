@@ -3,6 +3,7 @@
 export interface DetectorTrack {
   id: string;
   label: string;
+  shortLabel: string;
   particleType: 'electron' | 'muon' | 'photon' | 'jet' | 'met';
   charge: number; // +1, -1, 0
   ptGeV: number; // Transverse momentum in GeV
@@ -32,10 +33,10 @@ export const COLLIDER_EVENTS: ColliderEventPreset[] = [
     invariantMass: '125.2 GeV',
     signatureSummary: '2 Isolated High-pT ECAL Clusters · Zero Tracker Tracks',
     explanation:
-      'Electrically neutral photons leave no curved tracks in the inner silicon tracker (dashed path) and deposit 100% of their energy in sharp electromagnetic calorimeter (ECAL) towers back-to-back.',
+      'Electrically neutral photons leave no curved tracks in the inner silicon tracker (dashed line of flight) and deposit 100% of their energy in sharp electromagnetic calorimeter (ECAL) towers nearly back-to-back.',
     tracks: [
-      { id: 'g1', label: 'γ₁ (66.4 GeV)', particleType: 'photon', charge: 0, ptGeV: 66.4, angleDeg: 34, eta: 0.42, color: '#2563EB', energyDeposit: 'ECAL' },
-      { id: 'g2', label: 'γ₂ (58.8 GeV)', particleType: 'photon', charge: 0, ptGeV: 58.8, angleDeg: 212, eta: -0.38, color: '#2563EB', energyDeposit: 'ECAL' }
+      { id: 'g1', label: 'γ₁ (63.2 GeV)', shortLabel: 'γ₁', particleType: 'photon', charge: 0, ptGeV: 63.2, angleDeg: 34, eta: 0.25, color: '#2563EB', energyDeposit: 'ECAL' },
+      { id: 'g2', label: 'γ₂ (58.4 GeV)', shortLabel: 'γ₂', particleType: 'photon', charge: 0, ptGeV: 58.4, angleDeg: 212, eta: -0.25, color: '#2563EB', energyDeposit: 'ECAL' }
     ]
   },
   {
@@ -48,10 +49,10 @@ export const COLLIDER_EVENTS: ColliderEventPreset[] = [
     explanation:
       'The cleanest Higgs discovery signature: one real Z⁰ decays to a penetrating μ⁺μ⁻ pair reaching the outer muon chambers, while an off-shell Z* decays to an e⁺e⁻ pair stopping in the ECAL.',
     tracks: [
-      { id: 'mu1', label: 'μ⁻ (48.2 GeV)', particleType: 'muon', charge: -1, ptGeV: 48.2, angleDeg: 58, eta: 0.65, color: '#BE123C', energyDeposit: 'MUON' },
-      { id: 'mu2', label: 'μ⁺ (42.9 GeV)', particleType: 'muon', charge: 1, ptGeV: 42.9, angleDeg: 246, eta: -0.51, color: '#E11D48', energyDeposit: 'MUON' },
-      { id: 'e1', label: 'e⁻ (19.6 GeV)', particleType: 'electron', charge: -1, ptGeV: 19.6, angleDeg: 142, eta: 0.21, color: '#047857', energyDeposit: 'ECAL' },
-      { id: 'e2', label: 'e⁺ (14.4 GeV)', particleType: 'electron', charge: 1, ptGeV: 14.4, angleDeg: 325, eta: -0.19, color: '#059669', energyDeposit: 'ECAL' }
+      { id: 'mu1', label: 'μ⁻ (48.2 GeV)', shortLabel: 'μ⁻', particleType: 'muon', charge: -1, ptGeV: 48.2, angleDeg: 52, eta: 0.65, color: '#BE123C', energyDeposit: 'MUON' },
+      { id: 'mu2', label: 'μ⁺ (42.9 GeV)', shortLabel: 'μ⁺', particleType: 'muon', charge: 1, ptGeV: 42.9, angleDeg: 238, eta: -0.51, color: '#E11D48', energyDeposit: 'MUON' },
+      { id: 'e1', label: 'e⁻ (19.6 GeV)', shortLabel: 'e⁻', particleType: 'electron', charge: -1, ptGeV: 19.6, angleDeg: 142, eta: 0.21, color: '#047857', energyDeposit: 'ECAL' },
+      { id: 'e2', label: 'e⁺ (14.4 GeV)', shortLabel: 'e⁺', particleType: 'electron', charge: 1, ptGeV: 14.4, angleDeg: 325, eta: -0.19, color: '#059669', energyDeposit: 'ECAL' }
     ]
   },
   {
@@ -64,8 +65,8 @@ export const COLLIDER_EVENTS: ColliderEventPreset[] = [
     explanation:
       'Muons (~207× heavier than electrons) lose minimal bremsstrahlung energy in both calorimeters, penetrating the solenoid coil all the way into the outer muon spectrometer with opposite magnetic curvature.',
     tracks: [
-      { id: 'zmu1', label: 'μ⁻ (46.1 GeV)', particleType: 'muon', charge: -1, ptGeV: 46.1, angleDeg: 118, eta: 0.14, color: '#BE123C', energyDeposit: 'MUON' },
-      { id: 'zmu2', label: 'μ⁺ (45.1 GeV)', particleType: 'muon', charge: 1, ptGeV: 45.1, angleDeg: 298, eta: -0.11, color: '#E11D48', energyDeposit: 'MUON' }
+      { id: 'zmu1', label: 'μ⁻ (45.5 GeV)', shortLabel: 'μ⁻', particleType: 'muon', charge: -1, ptGeV: 45.5, angleDeg: 118, eta: 0.14, color: '#BE123C', energyDeposit: 'MUON' },
+      { id: 'zmu2', label: 'μ⁺ (45.0 GeV)', shortLabel: 'μ⁺', particleType: 'muon', charge: 1, ptGeV: 45.0, angleDeg: 298, eta: -0.11, color: '#E11D48', energyDeposit: 'MUON' }
     ]
   },
   {
@@ -76,13 +77,14 @@ export const COLLIDER_EVENTS: ColliderEventPreset[] = [
     invariantMass: '368.4 GeV',
     signatureSummary: '4 Hadronic Jets (HCAL) + 1 Electron + Missing E_T',
     explanation:
-      'One W boson decays hadronically into light-quark jets while the second decays into e⁻ + ν̄ₑ. Quarks hadronize into broad HCAL jet cones, and the invisible antineutrino manifests as Missing Transverse Energy (MET).',
+      'One W boson decays hadronically into two light-quark jets while the second decays into e⁻ + ν̄ₑ. Quarks hadronize into broad HCAL jet cones with multi-track sprays, and the invisible antineutrino appears as Missing Transverse Energy (MET).',
     tracks: [
-      { id: 'j1', label: 'b-jet 1 (74.0 GeV)', particleType: 'jet', charge: 1, ptGeV: 74.0, angleDeg: 22, eta: 0.85, color: '#B45309', energyDeposit: 'HCAL' },
-      { id: 'j2', label: 'b-jet 2 (68.5 GeV)', particleType: 'jet', charge: -1, ptGeV: 68.5, angleDeg: 156, eta: -0.72, color: '#B45309', energyDeposit: 'HCAL' },
-      { id: 'j3', label: 'q-jet 3 (52.1 GeV)', particleType: 'jet', charge: 1, ptGeV: 52.1, angleDeg: 228, eta: 0.34, color: '#D97706', energyDeposit: 'HCAL' },
-      { id: 'te1', label: 'e⁻ (41.3 GeV)', particleType: 'electron', charge: -1, ptGeV: 41.3, angleDeg: 312, eta: -0.44, color: '#047857', energyDeposit: 'ECAL' },
-      { id: 'met1', label: 'MET ν̄ₑ (49.2 GeV)', particleType: 'met', charge: 0, ptGeV: 49.2, angleDeg: 84, eta: 0.0, color: '#6D28D9', energyDeposit: 'NONE' }
+      { id: 'j1', label: 'b-jet 1 (74.0 GeV)', shortLabel: 'b₁', particleType: 'jet', charge: 0, ptGeV: 74.0, angleDeg: 18, eta: 0.85, color: '#B45309', energyDeposit: 'HCAL' },
+      { id: 'j2', label: 'b-jet 2 (68.5 GeV)', shortLabel: 'b₂', particleType: 'jet', charge: 0, ptGeV: 68.5, angleDeg: 156, eta: -0.72, color: '#B45309', energyDeposit: 'HCAL' },
+      { id: 'j3', label: 'q-jet 3 (52.1 GeV)', shortLabel: 'j₃', particleType: 'jet', charge: 0, ptGeV: 52.1, angleDeg: 215, eta: 0.34, color: '#D97706', energyDeposit: 'HCAL' },
+      { id: 'j4', label: 'q-jet 4 (44.8 GeV)', shortLabel: 'j₄', particleType: 'jet', charge: 0, ptGeV: 44.8, angleDeg: 268, eta: -0.18, color: '#D97706', energyDeposit: 'HCAL' },
+      { id: 'te1', label: 'e⁻ (41.3 GeV)', shortLabel: 'e⁻', particleType: 'electron', charge: -1, ptGeV: 41.3, angleDeg: 322, eta: -0.44, color: '#047857', energyDeposit: 'ECAL' },
+      { id: 'met1', label: 'MET ν̄ₑ (49.2 GeV)', shortLabel: 'MET', particleType: 'met', charge: 0, ptGeV: 49.2, angleDeg: 98, eta: 0.0, color: '#6D28D9', energyDeposit: 'NONE' }
     ]
   },
   {
@@ -95,8 +97,8 @@ export const COLLIDER_EVENTS: ColliderEventPreset[] = [
     explanation:
       'The classic UA1/UA2 discovery signature at CERN SPS: a single high-momentum positron bending in the magnetic field balanced directly opposite by missing transverse momentum carried away by an undetected neutrino.',
     tracks: [
-      { id: 'we1', label: 'e⁺ (39.8 GeV)', particleType: 'electron', charge: 1, ptGeV: 39.8, angleDeg: 204, eta: 0.28, color: '#047857', energyDeposit: 'ECAL' },
-      { id: 'wmet', label: 'MET νₑ (40.6 GeV)', particleType: 'met', charge: 0, ptGeV: 40.6, angleDeg: 24, eta: 0.0, color: '#6D28D9', energyDeposit: 'NONE' }
+      { id: 'we1', label: 'e⁺ (39.8 GeV)', shortLabel: 'e⁺', particleType: 'electron', charge: 1, ptGeV: 39.8, angleDeg: 204, eta: 0.28, color: '#047857', energyDeposit: 'ECAL' },
+      { id: 'wmet', label: 'MET νₑ (40.6 GeV)', shortLabel: 'MET', particleType: 'met', charge: 0, ptGeV: 40.6, angleDeg: 24, eta: 0.0, color: '#6D28D9', energyDeposit: 'NONE' }
     ]
   }
 ];

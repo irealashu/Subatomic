@@ -12,11 +12,20 @@ import { FeynmanVisualizer } from './components/FeynmanVisualizer';
 import { HadronSynthesizer } from './components/HadronSynthesizer';
 import { ConservationLab } from './components/ConservationLab';
 import { TimelineSection } from './components/TimelineSection';
+import { EducationGlossary } from './components/EducationGlossary';
 import { SearchModal } from './components/SearchModal';
 import { Footer } from './components/Footer';
 import { Particle, PARTICLES } from './data/particlesData';
 
-const VALID_TABS: AppTab[] = ['matrix', 'collider', 'feynman', 'hadron', 'comparator', 'timeline'];
+const VALID_TABS: AppTab[] = [
+  'matrix',
+  'collider',
+  'feynman',
+  'hadron',
+  'comparator',
+  'timeline',
+  'glossary',
+];
 
 function getInitialTabFromUrl(): AppTab {
   if (typeof window === 'undefined') return 'matrix';
@@ -41,6 +50,7 @@ export default function App() {
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [selectedHadronId, setSelectedHadronId] = useState<string | null>(null);
   const [selectedReactionId, setSelectedReactionId] = useState<string | null>(null);
+  const [selectedGlossaryTermId, setSelectedGlossaryTermId] = useState<string | null>(null);
 
   // Sync URL query params for shareable deep links
   useEffect(() => {
@@ -105,6 +115,14 @@ export default function App() {
         {activeTab === 'timeline' && (
           <TimelineSection onSelectParticle={handleSelectParticleById} />
         )}
+
+        {activeTab === 'glossary' && (
+          <EducationGlossary
+            onSelectParticle={handleSelectParticleById}
+            onNavigateTab={setActiveTab}
+            initialTermId={selectedGlossaryTermId}
+          />
+        )}
       </main>
 
       {/* Quiet Neumorphic Footer */}
@@ -128,6 +146,7 @@ export default function App() {
         }}
         onSelectHadron={(id) => setSelectedHadronId(id)}
         onSelectReaction={(id) => setSelectedReactionId(id)}
+        onSelectGlossaryTerm={(id) => setSelectedGlossaryTermId(id)}
       />
     </div>
   );

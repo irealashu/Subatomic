@@ -3,8 +3,9 @@ import { PARTICLES, Particle } from '../data/particlesData';
 import { PRESET_HADRONS } from '../data/hadronsData';
 import { REACTION_PROCESSES } from '../data/reactionsData';
 import { TIMELINE_DATA } from '../data/timelineData';
+import { GLOSSARY_TERMS } from '../data/glossaryData';
 import { ParticleSymbol } from './ParticleSymbol';
-import { Search, X, ArrowRight } from 'lucide-react';
+import { Search, X, ArrowRight, BookOpen } from 'lucide-react';
 import { AppTab } from './Header';
 
 interface SearchModalProps {
@@ -14,13 +15,15 @@ interface SearchModalProps {
   onNavigateTab: (tab: AppTab) => void;
   onSelectHadron?: (hadronId: string) => void;
   onSelectReaction?: (reactionId: string) => void;
+  onSelectGlossaryTerm?: (termId: string) => void;
 }
 
 type SearchResultItem =
   | { kind: 'particle'; id: string; title: string; subtitle: string; symbol: string; meta: string; payload: Particle }
   | { kind: 'hadron'; id: string; title: string; subtitle: string; symbol: string; meta: string; hadronId: string }
   | { kind: 'reaction'; id: string; title: string; subtitle: string; meta: string; reactionId: string }
-  | { kind: 'milestone'; id: string; title: string; subtitle: string; year: number; meta: string };
+  | { kind: 'milestone'; id: string; title: string; subtitle: string; year: number; meta: string }
+  | { kind: 'glossary'; id: string; title: string; subtitle: string; meta: string; termId: string };
 
 export const SearchModal: React.FC<SearchModalProps> = ({
   isOpen,
@@ -29,6 +32,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   onNavigateTab,
   onSelectHadron,
   onSelectReaction,
+  onSelectGlossaryTerm,
 }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -125,6 +129,25 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         });
       });
 
+    GLOSSARY_TERMS.filter(
+      (g) =>
+        !q ||
+        g.term.toLowerCase().includes(q) ||
+        g.shortDefinition.toLowerCase().includes(q) ||
+        g.category.toLowerCase().includes(q)
+    )
+      .slice(0, 4)
+      .forEach((g) => {
+        list.push({
+          kind: 'glossary',
+          id: `g-${g.id}`,
+          title: g.term,
+          subtitle: g.shortDefinition,
+          meta: 'Glossary',
+          termId: g.id,
+        });
+      });
+
     return list;
   }, [query]);
 
@@ -146,6 +169,10 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       onClose();
     } else if (item.kind === 'milestone') {
       onNavigateTab('timeline');
+      onClose();
+    } else if (item.kind === 'glossary') {
+      if (onSelectGlossaryTerm) onSelectGlossaryTerm(item.termId);
+      onNavigateTab('glossary');
       onClose();
     }
   };
@@ -241,6 +268,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     {item.kind === 'reaction' && (
                       <span className="neu-raised-sm flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold text-emerald-700">
                         f(x)
+                      </span>
+                    )}
+                    {item.kind === 'glossary' && (
+                      <span className="neu-raised-sm flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-blue-700">
+                        <BookOpen className="h-4 w-4" />
                       </span>
                     )}
 

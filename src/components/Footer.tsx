@@ -48,6 +48,12 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateTab }) => {
           >
             Conservation
           </button>
+          <button
+            onClick={() => onNavigateTab('glossary')}
+            className="hover:text-blue-700 transition-colors cursor-pointer"
+          >
+            Glossary
+          </button>
         </div>
       </div>
     </footer>
